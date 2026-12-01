@@ -3,7 +3,6 @@ import 'dart:isolate';
 import 'dart:math';
 
 import 'package:cryptography/cryptography.dart';
-import 'package:sqflite/sqflite.dart';
 
 import '../modelos/usuario.dart';
 import 'conexao.dart';
@@ -22,40 +21,40 @@ class BancoUsuario {
     required String email,
     required String senha,
   }) async {
-    final sorteio = Random.secure();
-    final sal = List<int>.generate(16, (_) => sorteio.nextInt(256));
-    final hash = await _derivarSenha(senha, sal);
-    final db = await _conexao.abrirConexao();
-    try {
-      await db.insert('usuarios', {
+    final emailNormalizado = email.trim().toLowerCase();
+    final caixa = await _conexao.usuarios;
+    await _conexao.travaUsuarios.synchronized(() async {
+      if (caixa.values.any((usuario) => usuario['email'] == emailNormalizado)) {
+        throw const EmailJaCadastrado();
+      }
+
+      final sorteio = Random.secure();
+      final sal = List<int>.generate(16, (_) => sorteio.nextInt(256));
+      final hash = await _derivarSenha(senha, sal);
+      await caixa.add({
         'nome': nome.trim(),
-        'email': email.trim().toLowerCase(),
+        'email': emailNormalizado,
         'senha_hash': base64Encode(hash),
         'senha_sal': base64Encode(sal),
       });
-    } on DatabaseException catch (erro) {
-      if (erro.isUniqueConstraintError()) throw const EmailJaCadastrado();
-      rethrow;
-    }
+    });
   }
 
   Future<Usuario?> autenticar(String email, String senha) async {
-    final db = await _conexao.abrirConexao();
-    final linhas = await db.query(
-      'usuarios',
-      where: 'email = ?',
-      whereArgs: [email.trim().toLowerCase()],
-      limit: 1,
-    );
-    if (linhas.isEmpty) return null;
+    final emailNormalizado = email.trim().toLowerCase();
+    final caixa = await _conexao.usuarios;
+    final usuarios = await _conexao.travaUsuarios.synchronized(caixa.toMap);
+    for (final entrada in usuarios.entries) {
+      final registro = entrada.value;
+      if (registro['email'] != emailNormalizado) continue;
+      final esperado = base64Decode(registro['senha_hash'] as String);
+      final sal = base64Decode(registro['senha_sal'] as String);
+      final recebido = await _derivarSenha(senha, sal);
+      if (!_compararBytes(esperado, recebido)) return null;
 
-    final registro = linhas.single;
-    final esperado = base64Decode(registro['senha_hash'] as String);
-    final sal = base64Decode(registro['senha_sal'] as String);
-    final recebido = await _derivarSenha(senha, sal);
-    if (!_compararBytes(esperado, recebido)) return null;
-
-    return Usuario(id: registro['id'] as int, nome: registro['nome'] as String);
+      return Usuario(id: entrada.key as int, nome: registro['nome'] as String);
+    }
+    return null;
   }
 }
 

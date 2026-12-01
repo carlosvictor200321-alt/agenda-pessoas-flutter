@@ -1,4 +1,9 @@
+import 'package:agenda_pessoas/dados/banco_pessoa.dart';
+import 'package:agenda_pessoas/dados/conexao.dart';
+import 'package:agenda_pessoas/dados/sessao.dart';
 import 'package:agenda_pessoas/main.dart' as app;
+import 'package:agenda_pessoas/modelos/pessoa.dart';
+import 'package:agenda_pessoas/telas/home.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -34,4 +39,48 @@ void main() {
     expect(find.widgetWithText(FilledButton, 'Entrar'), findsOneWidget);
     expect(find.text('ana@example.com'), findsOneWidget);
   });
+
+  testWidgets('o Drawer abre o cadastro e encerra a sessão', (tester) async {
+    var saiu = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TelaHome(
+          usuarioId: 1,
+          banco: _AgendaVazia(),
+          sessao: _SessaoTeste(),
+          aoSair: () async {
+            saiu = true;
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(DrawerButton));
+    await tester.pumpAndSettle();
+    expect(find.text('Sair da conta'), findsOneWidget);
+    await tester.tap(find.text('Adicionar pessoa'));
+    await tester.pumpAndSettle();
+    expect(find.text('Salvar pessoa'), findsOneWidget);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DrawerButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sair da conta'));
+    await tester.pumpAndSettle();
+    expect(saiu, isTrue);
+  });
+}
+
+class _AgendaVazia extends BancoPessoa {
+  _AgendaVazia() : super(Conexao());
+
+  @override
+  Future<List<Pessoa>> listarPessoas(int usuarioId) async => [];
+}
+
+class _SessaoTeste extends Sessao {
+  @override
+  Future<String?> lerNome() async => 'Ana';
 }

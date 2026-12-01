@@ -1,47 +1,68 @@
+import 'dart:io';
+
+import 'package:hive/hive.dart';
 import 'package:path/path.dart' as path;
-import 'package:sqflite/sqflite.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:synchronized/synchronized.dart';
+
+import 'migracao_sqlite.dart';
+
+typedef _Caixas = ({Box<Map> usuarios, Box<Map> pessoas});
 
 class Conexao {
-  Future<Database>? _abertura;
+  Conexao({this._pastaHive, this._bancoLegado});
 
-  Future<Database> abrirConexao() => _abertura ??= _abrir();
+  static const _migracaoConcluida = 'sqlite_v1_importado';
+  final Directory? _pastaHive;
+  final File? _bancoLegado;
+  Future<_Caixas>? _abertura;
+  final travaUsuarios = Lock();
+  final travaPessoas = Lock();
 
-  Future<Database> _abrir() async {
+  Future<Box<Map>> get usuarios async => (await _abrirCaixas()).usuarios;
+  Future<Box<Map>> get pessoas async => (await _abrirCaixas()).pessoas;
+
+  Future<_Caixas> _abrirCaixas() => _abertura ??= _abrir();
+
+  Future<_Caixas> _abrir() async {
     try {
-      final pasta = await getDatabasesPath();
-      return await openDatabase(
-        path.join(pasta, 'agenda_pessoas.db'),
-        version: 1,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-        onCreate: (db, versao) async {
-          await db.execute('''
-            CREATE TABLE usuarios (
-              id INTEGER PRIMARY KEY AUTOINCREMENT,
-              nome TEXT NOT NULL,
-              email TEXT NOT NULL UNIQUE,
-              senha_hash TEXT NOT NULL,
-              senha_sal TEXT NOT NULL
-            )
-          ''');
-          await db.execute('''
-            CREATE TABLE pessoas (
-              id INTEGER PRIMARY KEY AUTOINCREMENT,
-              usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
-              nome TEXT NOT NULL,
-              email TEXT NOT NULL,
-              idade INTEGER NOT NULL CHECK (idade >= 0),
-              telefone TEXT NOT NULL
-            )
-          ''');
-          await db.execute('''
-            CREATE INDEX pessoas_por_usuario
-            ON pessoas (usuario_id, nome COLLATE NOCASE)
-          ''');
-        },
-      );
+      final suporte = _pastaHive ?? await getApplicationSupportDirectory();
+      final pasta =
+          _pastaHive ??
+          Directory(path.join(suporte.path, 'agenda_pessoas_hive'));
+      await pasta.create(recursive: true);
+      Hive.init(pasta.path);
+
+      final usuarios = await Hive.openBox<Map>('usuarios');
+      final pessoas = await Hive.openBox<Map>('pessoas');
+      final controle = await Hive.openBox<bool>('controle');
+
+      if (controle.get(_migracaoConcluida) != true) {
+        final legado =
+            _bancoLegado ??
+            (_pastaHive == null ? await _localizarBancoLegado(suporte) : null);
+        if (legado != null && await legado.exists()) {
+          await importarBancoLegado(legado.path, usuarios, pessoas);
+        }
+        await controle.put(_migracaoConcluida, true);
+        await controle.flush();
+      }
+      return (usuarios: usuarios, pessoas: pessoas);
     } catch (_) {
       _abertura = null;
       rethrow;
     }
+  }
+
+  Future<File?> _localizarBancoLegado(Directory suporte) async {
+    const nome = 'agenda_pessoas.db';
+    if (Platform.isAndroid) {
+      return File(path.join(suporte.parent.path, 'databases', nome));
+    }
+    if (Platform.isIOS) {
+      final documentos = await getApplicationDocumentsDirectory();
+      return File(path.join(documentos.path, nome));
+    }
+    return null;
   }
 }

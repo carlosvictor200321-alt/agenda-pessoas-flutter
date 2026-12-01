@@ -133,27 +133,86 @@ class _TelaHomeState extends State<TelaHome> {
     return false;
   }
 
+  Drawer _menu(String? nome, {required bool podeAdicionar}) {
+    return Drawer(
+      backgroundColor: papel,
+      child: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(14),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 12, 10, 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const MarcaPessoas(),
+                  if (nome != null) ...[
+                    const SizedBox(height: 15),
+                    Text(
+                      nome,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: tintaSuave,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.contacts_outlined),
+              title: const Text('Meus contatos'),
+              selected: true,
+              selectedTileColor: menta,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              onTap: () => Navigator.of(context).pop(),
+            ),
+            ListTile(
+              enabled: podeAdicionar,
+              leading: const Icon(Icons.person_add_alt_1_outlined),
+              title: const Text('Adicionar pessoa'),
+              onTap: podeAdicionar
+                  ? () {
+                      Navigator.of(context).pop();
+                      _abrirFormulario();
+                    }
+                  : null,
+            ),
+            const Divider(height: 20),
+            ListTile(
+              enabled: !_saindo,
+              leading: const Icon(Icons.logout_rounded),
+              title: const Text('Sair da conta'),
+              onTap: _saindo
+                  ? null
+                  : () {
+                      Navigator.of(context).pop();
+                      _sair();
+                    },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final nome = _nome;
     final total = _pessoas.length;
+    final podeAdicionar = !_saindo && !_carregando && !_falhaAoCarregar;
 
     return Scaffold(
+      drawer: _menu(nome, podeAdicionar: podeAdicionar),
       appBar: AppBar(
-        titleSpacing: 22,
+        titleSpacing: 4,
         toolbarHeight: 70,
         title: const MarcaPessoas(),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 16),
-            child: IconButton.outlined(
-              tooltip: 'Sair da conta',
-              onPressed: _saindo ? null : _sair,
-              icon: const Icon(Icons.logout_rounded, size: 21),
-              style: IconButton.styleFrom(side: const BorderSide(color: borda)),
-            ),
-          ),
-        ],
       ),
       body: SafeArea(
         top: false,
@@ -301,13 +360,13 @@ class _TelaHomeState extends State<TelaHome> {
           ),
         ),
       ),
-      floatingActionButton: _saindo || _carregando || _falhaAoCarregar
-          ? null
-          : FloatingActionButton.extended(
+      floatingActionButton: podeAdicionar
+          ? FloatingActionButton.extended(
               onPressed: _abrirFormulario,
               icon: const Icon(Icons.add_rounded),
               label: const Text('Adicionar'),
-            ),
+            )
+          : null,
     );
   }
 }
