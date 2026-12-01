@@ -2,6 +2,12 @@
 
 Aplicativo Flutter de agenda privada. Cada conta tem sua própria lista de contatos no SQLite do dispositivo.
 
+## Demonstração
+
+[Baixar o vídeo de demonstração (.mp4, 36 segundos)](https://github.com/carlosvictor200321-alt/agenda-pessoas-flutter/releases/download/v1.0.0/Pessoas-Demonstracao.mp4)
+
+O vídeo de 36 segundos mostra a criação da conta, o login e o cadastro, a edição e a exclusão de um contato por deslize.
+
 ## Executar
 
 Requer Flutter 3.50 ou superior e um dispositivo ou emulador Android. Para iOS, use macOS com Xcode e selecione um aparelho ou simulador iOS.
@@ -17,10 +23,6 @@ Para verificar o código e executar os testes de widgets:
 flutter analyze
 flutter test
 ```
-
-## Demonstração
-
-O vídeo de 36 segundos mostra a criação da conta, o login e o cadastro, a edição e a exclusão de um contato por deslize. [Ver ou baixar o vídeo](demonstracao/Pessoas-Demonstracao.mp4).
 
 ## Fluxo
 
